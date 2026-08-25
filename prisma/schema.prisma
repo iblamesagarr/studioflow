@@ -1,0 +1,169 @@
+// Prisma Schema for StudioFlow
+// Compatible with SQLite (local development / testing) and PostgreSQL (AWS RDS / Production)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Business {
+  id          String    @id @default(cuid())
+  name        String    // "Vows & Frames" | "Pixeloce"
+  slug        String    @unique
+  tagline     String?
+  primaryColor String   @default("#B45309") // Brand accent color
+  currency    String    @default("INR")
+  users       User[]
+  clients     Client[]
+  inquiries   Inquiry[]
+  bookings    Booking[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model User {
+  id           String    @id @default(cuid())
+  businessId   String
+  business     Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  name         String
+  email        String    @unique
+  passwordHash String
+  role         String    @default("STAFF") // "ADMIN" | "STAFF"
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([businessId])
+}
+
+model Client {
+  id         String     @id @default(cuid())
+  businessId String
+  business   Business   @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  name       String
+  email      String
+  phone      String?
+  portalToken String    @unique @default(cuid())
+  inquiries  Inquiry[]
+  bookings   Booking[]
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  @@index([businessId])
+}
+
+model Inquiry {
+  id          String    @id @default(cuid())
+  businessId  String
+  business    Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  clientId    String
+  client      Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  source      String    // "instagram" | "referral" | "website" | "direct"
+  message     String
+  status      String    @default("NEW") // "NEW" | "CONTACTED" | "QUOTED" | "CONVERTED" | "LOST"
+  aiPriority  Int?      // 1 (Highest / Urgent) to 5 (Low)
+  aiSummary   String?   // Claude-generated concise summary & intent
+  aiSentiment String?   // "high_intent" | "exploratory" | "budget_conscious"
+  aiDraftReply String?  // Claude-suggested human-in-the-loop email response
+  estimatedBudget Float?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([businessId])
+  @@index([clientId])
+}
+
+model Booking {
+  id           String        @id @default(cuid())
+  businessId   String
+  business     Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  clientId     String
+  client       Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  title        String
+  eventType    String        // "Luxury Wedding", "Cinematic Reel", "Design System", "Full-Stack App"
+  eventDate    DateTime?
+  status       String        @default("CONFIRMED") // "CONFIRMED" | "IN_PROGRESS" | "DELIVERED" | "CANCELLED"
+  totalAmount  Float         @default(0)
+  notes        String?
+  deliverables Deliverable[]
+  invoices     Invoice[]
+  auditLogs    AuditLog[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@index([businessId])
+  @@index([clientId])
+}
+
+model Deliverable {
+  id          String    @id @default(cuid())
+  bookingId   String
+  booking     Booking   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  title       String
+  fileType    String    // "gallery_link" | "zip_archive" | "figma_board" | "video_4k" | "document"
+  s3Key       String    // S3 object key or direct mock URL
+  fileSizeBytes Float?
+  isDelivered Boolean   @default(false)
+  deliveredAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([bookingId])
+}
+
+model Invoice {
+  id            String    @id @default(cuid())
+  bookingId     String
+  booking       Booking   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  invoiceNumber String    @unique
+  subtotal      Float
+  taxAmount     Float     @default(0)
+  discount      Float     @default(0)
+  totalAmount   Float
+  status        String    @default("PENDING") // "PENDING" | "PAID" | "OVERDUE" | "CANCELLED"
+  dueDate       DateTime
+  pdfS3Key      String?
+  payment       Payment?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([bookingId])
+}
+
+model Payment {
+  id                String    @id @default(cuid())
+  invoiceId         String    @unique
+  invoice           Invoice   @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  razorpayOrderId   String?
+  razorpayPaymentId String    @unique
+  razorpaySignature String?
+  amount            Float
+  paymentMethod     String    @default("UPI") // "UPI" | "CARD" | "NETBANKING" | "BANK_TRANSFER"
+  paidAt            DateTime  @default(now())
+}
+
+model AuditLog {
+  id         String    @id @default(cuid())
+  bookingId  String?
+  booking    Booking?  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  actorEmail String
+  action     String    // "status_changed" | "invoice_created" | "payment_received" | "deliverable_uploaded"
+  metadata   String?   // JSON string of event payload
+  createdAt  DateTime  @default(now())
+
+  @@index([bookingId])
+}
+
+model AiLog {
+  id           String    @id @default(cuid())
+  feature      String    // "inquiry_triage" | "draft_reply" | "weekly_summary"
+  prompt       String
+  response     String
+  model        String    @default("claude-3-5-sonnet-20241022")
+  latencyMs    Int
+  status       String    // "SUCCESS" | "FALLBACK" | "ERROR"
+  createdAt    DateTime  @default(now())
+}
