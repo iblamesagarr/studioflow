@@ -270,7 +270,7 @@ Kolkata, West Bengal, India
 - **🌐 Portfolio:** [sagarxded.vercel.app](https://sagarxded.vercel.app)
 - **📸 Instagram:** [@sagarxded](https://instagram.com/sagarxded)
 - **💬 WhatsApp:** [+91 82406 20929](https://wa.me/918240620929)
-- **🐙 GitHub:** [github.com/dey09sagar](https://github.com/dey09sagar)
+- **🐙 GitHub:** [github.com/iblamesagarr](https://github.com/iblamesagarr)
 
 ---
 
